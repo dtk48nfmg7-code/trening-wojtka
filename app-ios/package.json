@@ -1,0 +1,20 @@
+{
+  "name": "trening-wojtka-ios",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Natywna apka iOS (Capacitor) z tego samego kodu co PWA w katalogu głównym repo.",
+  "scripts": {
+    "www": "node scripts/copy-web.mjs",
+    "sync": "npm run www && npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "^9.0.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}
