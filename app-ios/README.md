@@ -6,6 +6,7 @@ Natywna apka z tego samego kodu co PWA w katalogu głównym repo. PWA (GitHub Pa
 
 - `scripts/copy-web.mjs` kopiuje `index.html`, `exercises.json`, ikony i `v/` (tylko wizualizacje) do `www/` i dokleja `native/native.js`.
 - `native/native.js` działa tylko w apce: kopia danych w natywnym magazynie (Preferences) i ekran, który nie gaśnie.
+- Puls z Apple Watcha: po treningu `native.js` czyta tętno ze Zdrowia (wtyczka `@capgo/capacitor-health`) z czasu od otwarcia odtwarzacza do ekranu „Trening zaliczony” i pokazuje średni, maksymalny puls i strefy (HRmax = 220 − wiek z profilu, domyślnie 14 lat). Podsumowania zapisuje lokalnie w `trening-wojtka-hr` (kopia w Preferences), bez zmian w danych PWA. Uprawnienie HealthKit: `ios/App/App/App.entitlements`.
 - Projekt Xcode: `ios/App/App.xcodeproj` (Capacitor 9, Swift Package Manager, iOS 16+). Bundle ID: `pl.wuwi.trening`.
 - Klipy trenera **nie** są w repo ani w paczce dla Apple. Import z Plików dojdzie w etapie 2.
 

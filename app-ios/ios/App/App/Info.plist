@@ -20,6 +20,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Apka odczytuje tętno z Apple Watcha z czasu treningu, żeby pokazać średni i maksymalny puls oraz strefy.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Apka nie zapisuje danych w Zdrowiu.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
