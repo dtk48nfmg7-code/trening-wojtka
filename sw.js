@@ -1,5 +1,5 @@
 // Trening Wojtka: praca offline. Zmień VER przy każdej publikacji.
-const VER = 'trening-v9';
+const VER = 'trening-v10';
 const SHELL = ['./', './index.html', './exercises.json', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

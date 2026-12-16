@@ -53,9 +53,16 @@
   KEYS.push(HRK);
   var t0 = null;
 
+  // Aktualny profil: format {v:2, cur, users:{id:dane}} (starszy: dane wprost).
+  function curUser() {
+    var st = {}; try { st = JSON.parse(localStorage.getItem(KEYS[0])) || {}; } catch (e) {}
+    if (st.users) return { id: st.cur, d: st.users[st.cur] || {} };
+    return { id: 'u1', d: st };
+  }
+
   function hrMax() {
     var age = null;
-    try { var st = JSON.parse(localStorage.getItem(KEYS[0])); age = st && st.profile && st.profile.age; } catch (e) {}
+    try { var u = curUser(); age = u.d && u.d.profile && u.d.profile.age; } catch (e) {}
     return 220 - (+age || 14);
   }
 
@@ -90,7 +97,7 @@
           '<div class="z">' + s.z.map(function (ms, i) { return '<i style="width:' + (100 * ms / tot) + '%;background:' + ZC[i] + '"></i>'; }).join('') + '</div>' +
           '<div class="zl"><span>strefy 1–5</span><span>' + Math.round(100 * (s.z[3] + s.z[4]) / tot) + '% w strefie 4–5</span></div>';
         var rec = {}; try { rec = JSON.parse(localStorage.getItem(HRK)) || {}; } catch (e) {}
-        rec[new Date(t0).toISOString()] = { avg: s.avg, max: s.max, min: Math.round((t1 - t0) / 60000) };
+        rec[new Date(t0).toISOString()] = { user: curUser().id, avg: s.avg, max: s.max, min: Math.round((t1 - t0) / 60000) };
         localStorage.setItem(HRK, JSON.stringify(rec));
       }
       var b = box.querySelector('button');
