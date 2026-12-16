@@ -438,10 +438,31 @@ function dose(e,week=0,taper=false,str=false){
 const doseTxt=d=>`${d.sets>1?d.sets+' × ':''}${d.seconds?(d.seconds>=120?Math.round(d.seconds/60)+' min':d.seconds+' s'):d.reps+' powt.'}${d.perSide?' na stronę':''}`;
 
 const hasEq=e=>{const eq=S.profile&&S.profile.equipment;return !eq||e.equipment.every(x=>x==='sciana'||x==='mata'||eq.includes(x))};
+/* ---------- dopasowanie do testu ---------- */
+// Ostatni wynik każdego testu decyduje o wersji ćwiczenia i liczbie powtórzeń (przed progresją bloków).
+function lastTest(k){for(let i=S.tests.length-1;i>=0;i--){const v=S.tests[i].r[k];if(v!=null)return v}return null}
+const cap=(base,v)=>String(Math.max(3,Math.min(+base,v)));
+const ADAPT={
+  p01:t=>t.pompki==null?null:t.pompki<3?{id:'p13'}:{reps:cap(8,Math.round(t.pompki*0.7))},
+  p12:t=>t.pompki==null?null:t.pompki<8?{id:'p14'}:{reps:cap(6,Math.round(t.pompki*0.4))},
+  p09:t=>t.pompki==null?null:t.pompki<3?{reps:'6'}:t.pompki<8?{reps:'8'}:null,
+  p03:t=>t.podciag===0?{reps:'3'}:null,
+  p11:t=>t.zwis!=null&&t.zwis<20?{reps:'5'}:null,
+  e02:t=>t.deska!=null&&t.deska<30?{id:'e03'}:null
+};
+function fit(ids){
+  const t={};for(const x of TESTS)t[x.k]=lastTest(x.k);
+  return ids.map(id=>{
+    const f=ADAPT[id]&&ADAPT[id](t);if(!f)return id;
+    if(f.id)return BY[f.id]?f.id:id;
+    if(!BY[id]||!BY[id].dose.reps)return id;
+    const k=id+'@'+f.reps;if(!BY[k])BY[k]={...BY[id],dose:{...BY[id].dose,reps:f.reps}};return k;
+  }).filter(id=>BY[id]&&hasEq(BY[id]));
+}
 function steps(wid,week,taper){
   const w=W[wid],out=[];
   for(const ph of ['warm','main','cool']){
-    const ids=w[ph].filter(id=>BY[id]&&hasEq(BY[id]));
+    const ids=fit(w[ph]);
     ids.forEach((id,i)=>{
       const e=BY[id],d=ph==='main'?dose(e,week,taper,w.str):{...e.dose,sets:1};
       for(let s=1;s<=d.sets;s++){
@@ -464,7 +485,7 @@ function minutes(st){
   }
   return Math.round(t/60);
 }
-const exCount=w=>[...w.warm,...w.main,...w.cool].filter(id=>BY[id]&&hasEq(BY[id])).length;
+const exCount=w=>fit([...w.warm,...w.main,...w.cool]).length;
 
 /* ---------- media ---------- */
 const src=e=>e.viz||(e.source&&!e.noClip?`v/${e.id}.mp4`:'');
@@ -511,7 +532,7 @@ function hero(P){
 }
 function wcard(wid,date,opts={}){
   const p=opts.p||{},w=W[wid],st=steps(wid,p.week||0,p.taper),min=minutes(st),lg=doneW(date,wid);
-  const ids=[...w.main,...(w.main.length?[]:[...w.warm,...w.cool])].filter(id=>BY[id]&&hasEq(BY[id]));
+  const ids=fit([...w.main,...(w.main.length?[]:[...w.warm,...w.cool])]);
   const da=`data-start="${wid}" data-date="${date}" data-week="${p.week||0}" data-taper="${p.taper?1:''}"`;
   return `<div class="wcard" style="${grad(w)}">
     <div><div class="lab">${esc(opts.label||'Dzisiejszy trening')}</div><h2>${esc(w.name)}</h2></div>
@@ -578,7 +599,7 @@ function vPlan(){
   }
   const pr=S.profile;
   return `<div class="lt"><small>${pr?`${st.trip?'Narty, potem ':'Cel: '}${esc(GOALS[pr.goal]||'siła').toLowerCase()} do ${nice(parse(pr.deadline))}`:st.trip?'Cel: narty':'Bez planu'}</small><h1>Plan</h1></div>
-  <p class="mute" style="margin:0 4px;font-size:15px">${st.days.length} ${plural(st.days.length,'trening','treningi','treningów')} w tygodniu po ok. 30–40 min. ${st.trip?'Do wyjazdu plan narciarski, ':''}${pr?(st.trip?'po nartach plan':'Plan')+' siłowy w blokach po 4 tygodnie (co 4. tydzień lżej). Ciężar własnego ciała i lekkie obciążenia, technika przed ciężarem.':st.trip?'potem nowy cel z asystentem trenera.':'Plan powstanie po wywiadzie z asystentem trenera.'}</p>
+  <p class="mute" style="margin:0 4px;font-size:15px">${st.days.length} ${plural(st.days.length,'trening','treningi','treningów')} w tygodniu po ok. 30–40 min. ${st.trip?'Do wyjazdu plan narciarski, ':''}${pr?(st.trip?'po nartach plan':'Plan')+' siłowy w blokach po 4 tygodnie (co 4. tydzień lżej). Ciężar własnego ciała i lekkie obciążenia, technika przed ciężarem.'+(S.tests.length?' Wersje ćwiczeń i powtórzenia dopasowane do ostatniego testu.':''):st.trip?'potem nowy cel z asystentem trenera.':'Plan powstanie po wywiadzie z asystentem trenera.'}</p>
   ${!pr&&!st.trip?`<div class="wcard" style="background:linear-gradient(135deg,#0a84ff,#5e5ce6)"><h2>Ułóżmy plan</h2><p style="margin:0">Odpowiedz na 6 pytań asystenta trenera.</p><button class="pill w big" data-qstart>Zaczynamy</button></div>`:''}
   ${html}
   <div class="sec">Profile</div>
@@ -756,7 +777,7 @@ function exDialog(id){
 function prevDialog(wid,date,week,taper){
   if(wid==='ski'){sheet(`<div class="db"><div class="dh"><h3>Narty, ${nice(parse(date))}</h3><button class="x" data-close aria-label="Zamknij">${I.x}</button></div>${wcard('R',date,{label:'Rano, przed stokiem',short:1})}${wcard('E',date,{label:'Wieczorem',short:1})}</div>`);return}
   const w=W[wid],st=steps(wid,week,taper);
-  const rows=ph=>w[ph].filter(id=>BY[id]&&hasEq(BY[id])).map(id=>{const e=BY[id],d=ph==='main'?dose(e,week,taper,w.str):{...e.dose,sets:1};return `<button class="cell plain" data-ex="${esc(id)}"><span class="tx"><b style="font-weight:600">${esc(e.name)}</b><small>${esc(doseTxt(d))}</small></span>${I.chev}</button>`}).join('');
+  const rows=ph=>fit(w[ph]).map(id=>{const e=BY[id],d=ph==='main'?dose(e,week,taper,w.str):{...e.dose,sets:1};return `<button class="cell plain" data-ex="${esc(id)}"><span class="tx"><b style="font-weight:600">${esc(e.name)}</b><small>${esc(doseTxt(d))}</small></span>${I.chev}</button>`}).join('');
   sheet(`<div class="db">
     <div class="wcard" style="${grad(w)};margin:0"><div><div class="lab">${DNL[parse(date).getDay()]}, ${nice(parse(date))}</div><h2>${esc(w.name)}</h2></div><div class="meta"><span class="badge">${I.clock} ${minutes(st)} min</span><span class="badge">${I.list} ${exCount(w)} ćwiczeń</span></div></div>
     ${['warm','main','cool'].filter(p=>w[p].length).map(p=>`<div class="sec" style="margin:4px 0 -6px">${PH[p]}</div><div class="group" style="background:var(--card2)">${rows(p)}</div>`).join('')}
