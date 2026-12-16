@@ -93,7 +93,7 @@
         box.innerHTML = '<div class="m">Brak pulsu z tego treningu. Na zegarku włącz trening (np. „Trening siłowy funkcjonalny”), a dane mogą dojść ze Zdrowia po chwili.</div><button type="button">Sprawdź ponownie</button>';
       } else {
         var tot = s.z.reduce(function (a, b) { return a + b; }, 0) || 1;
-        box.innerHTML = '<div class="t"><div><b>' + s.avg + '</b> <span>śr. puls</span></div><div><b>' + s.max + '</b> <span>maks.</span></div></div>' +
+        box.innerHTML = '<div class="m" style="margin-bottom:4px">♥ Puls z Apple Watcha (Zdrowie)</div><div class="t"><div><b>' + s.avg + '</b> <span>śr. puls</span></div><div><b>' + s.max + '</b> <span>maks.</span></div></div>' +
           '<div class="z">' + s.z.map(function (ms, i) { return '<i style="width:' + (100 * ms / tot) + '%;background:' + ZC[i] + '"></i>'; }).join('') + '</div>' +
           '<div class="zl"><span>strefy 1–5</span><span>' + Math.round(100 * (s.z[3] + s.z[4]) / tot) + '% w strefie 4–5</span></div>';
         var rec = {}; try { rec = JSON.parse(localStorage.getItem(HRK)) || {}; } catch (e) {}
