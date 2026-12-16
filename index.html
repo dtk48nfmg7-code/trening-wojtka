@@ -283,7 +283,7 @@ function load(){
   s.log=s.log||[];
   return s;
 }
-function save(){try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}}
+function save(push){try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}if(push&&typeof syLater==='function')syLater()}
 S=load();save();
 function theme(){
   const t=S.settings.theme,r=document.documentElement;
@@ -292,6 +292,72 @@ function theme(){
   $('#tc').content=dark?'#000000':'#f2f2f7';
 }
 theme();matchMedia('(prefers-color-scheme: light)').addEventListener('change',theme);
+/* ---------- synchronizacja (Supabase) ---------- */
+const SB={url:'https://mixsakbijmwxygjhksnn.supabase.co',key:'sb_publishable_balmVhdu7vArFJFNOXr34A_gyUA--VT'}; // uzupełniane po założeniu projektu Supabase
+const SYK='trening-wojtka-sync';
+let SY={};try{SY=JSON.parse(localStorage.getItem(SYK))||{}}catch(e){}
+const sySave=()=>{try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}};
+const syOn=()=>SB.url&&SB.key&&SY.code;
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode(){const a=new Uint8Array(24);crypto.getRandomValues(a);return [...a].map(x=>ALPH[x%32]).join('').replace(/(.{4})(?!$)/g,'$1-')}
+const normCode=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/(.{4})(?!$)/g,'$1-');
+async function rpc(fn,body){
+  const r=await fetch(`${SB.url}/rest/v1/rpc/${fn}`,{method:'POST',headers:Object.assign({apikey:SB.key,'Content-Type':'application/json'},SB.key.startsWith('sb_')?{}:{Authorization:'Bearer '+SB.key}),body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status);
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+const lid=l=>l.at||(l.date+l.w);
+function merge(rem){
+  rem=rem||{};
+  const m=new Map();for(const l of [...(rem.log||[]),...S.log])m.set(lid(l),l);
+  const log=[...m.values()].sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+  const theme=S.settings.theme;
+  const settings=(rem.settings&&(rem.settings.ts||0)>(S.settings.ts||0))?{...S.settings,...rem.settings}:S.settings;
+  settings.theme=theme;
+  const changed=log.length!==S.log.length||settings!==S.settings;
+  const remoteStale=log.length!==(rem.log||[]).length||!rem.settings||(rem.settings.ts||0)<(settings.ts||0);
+  S.log=log;S.settings=settings;
+  return {changed,remoteStale};
+}
+let syBusy=false,syAgain=false,syT=null;
+async function sync(){
+  if(!syOn())return;
+  if(syBusy){syAgain=true;return}
+  syBusy=true;
+  try{
+    const rem=await rpc('trening_get',{p_code:SY.code.replace(/-/g,'')});
+    const {changed,remoteStale}=merge(rem);
+    save();
+    if(remoteStale){const {theme,...st}=S.settings;await rpc('trening_put',{p_code:SY.code.replace(/-/g,''),p_data:{settings:st,log:S.log}})}
+    SY.last=Date.now();SY.err=0;sySave();
+    if(changed&&!R&&!dlg.open)rerender();
+  }catch(e){SY.err=1;sySave()}
+  syBusy=false;
+  const el=$('#syst');if(el)el.textContent=syStatus();
+  if(syAgain){syAgain=false;sync()}
+}
+const syLater=()=>{clearTimeout(syT);syT=setTimeout(sync,800)};
+function syStatus(){
+  if(SY.err)return 'Brak połączenia. Wyślę, gdy wróci internet.';
+  if(!SY.last)return 'Łączę…';
+  const d=new Date(SY.last);return `Zsynchronizowano ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function vSync(){
+  if(!SB.url||!SB.key)return '';
+  if(!SY.code)return `<div class="sec">Synchronizacja</div><div class="group">
+    <div class="cell plain"><span class="tx"><b>Połącz iPhone’a i iPada</b><small>Treningi i plan będą takie same na obu urządzeniach.</small></span></div>
+    <button class="cell plain" data-sy="new" style="color:var(--blue)"><span class="tx">Włącz na tym urządzeniu</span>${I.chev}</button>
+    <div class="cell plain"><input id="syIn" placeholder="Kod z drugiego urządzenia" autocapitalize="characters" autocomplete="off" style="flex:1;text-align:left;color:var(--ink);max-width:none"><button class="pill a" data-sy="join" style="min-height:36px;padding:6px 14px">Połącz</button></div>
+  </div>`;
+  return `<div class="sec">Synchronizacja</div><div class="group">
+    <div class="cell plain"><span class="tx"><b>Kod rodziny</b><small id="sycode" style="font-family:ui-monospace,Menlo,monospace;font-size:13px">${esc(SY.code)}</small></span><button class="pill g" data-sy="copy" style="min-height:36px;padding:6px 14px">${I.copy} Kopiuj</button></div>
+    <div class="cell plain"><span class="tx"><small id="syst">${esc(syStatus())}</small></span><button class="pill g" data-sy="now" style="min-height:36px;padding:6px 14px">Teraz</button></div>
+    <button class="cell plain" data-sy="off" style="color:#ff453a"><span class="tx">Rozłącz to urządzenie</span></button>
+  </div><p class="mute" style="font-size:13px;margin:8px 16px 0">Na drugim urządzeniu otwórz apkę z ekranu początkowego, wejdź w Plan → Synchronizacja i wpisz ten kod. Nie udostępniaj go nikomu spoza rodziny.</p>`;
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+window.addEventListener('online',sync);
+
 let EX=[],BY={};
 
 /* ---------- plan ---------- */
@@ -469,6 +535,7 @@ function vPlan(){
     <label class="cell plain"><span class="tx">Dni na nartach</span><input type="number" id="sDays" min="1" max="21" inputmode="numeric" value="${st.tripDays}"></label>
     <label class="cell plain"><span class="tx">Początek planu</span><input type="date" id="sStart" value="${esc(st.start)}"></label>
   </div>
+  ${vSync()}
   <div class="sec">Wygląd</div>
   <div class="seg" style="background:var(--card)">${[['auto','Automatycznie'],['light','Jasny'],['dark','Ciemny']].map(([k,n])=>`<button data-theme-set="${k}" aria-pressed="${st.theme===k}">${n}</button>`).join('')}</div>
   <div class="group" style="margin-top:14px"><button class="cell plain" id="backup" style="color:var(--blue)"><span class="tx">Kopiuj kopię zapasową danych</span>${I.copy}</button></div>`;
@@ -651,8 +718,15 @@ document.addEventListener('click',ev=>{
   if(ds.ex){if(R&&R.run){clearInterval(R.timer);R.run=false;const g=$('#go');if(g)g.innerHTML=`${I.play} Wznów`}exDialog(ds.ex);return}
   if('lg' in ds){LF.g=ds.lg;route();return}
   if('lq' in ds){LF.q=ds.lq;rerender();return}
-  if(ds.cnt){const n=Math.min(6,Math.max(2,S.settings.days.length+ +ds.cnt));S.settings.days=[...PRESET[n]];save();rerender();return}
-  if(ds.dow){const d=+ds.dow,a=S.settings.days;S.settings.days=a.includes(d)?(a.length>1?a.filter(x=>x!==d):a):[...a,d].sort();save();rerender();return}
+  if(ds.cnt){const n=Math.min(6,Math.max(2,S.settings.days.length+ +ds.cnt));S.settings.days=[...PRESET[n]];S.settings.ts=Date.now();save(1);rerender();return}
+  if(ds.dow){const d=+ds.dow,a=S.settings.days;S.settings.days=a.includes(d)?(a.length>1?a.filter(x=>x!==d):a):[...a,d].sort();S.settings.ts=Date.now();save(1);rerender();return}
+  if(ds.sy){
+    if(ds.sy==='new'){SY={code:newCode()};sySave();rerender();sync();return}
+    if(ds.sy==='join'){const c=normCode($('#syIn').value);if(c.replace(/-/g,'').length!==24){toast('Kod ma 24 znaki');return}SY={code:c};sySave();rerender();sync();return}
+    if(ds.sy==='copy'){navigator.clipboard.writeText(SY.code).then(()=>toast('Kod skopiowany'),()=>toast('Nie udało się skopiować'));return}
+    if(ds.sy==='now'){SY.err=0;sync();return}
+    if(ds.sy==='off'){SY={};sySave();rerender();toast('Rozłączono. Dane zostają w tym urządzeniu.');return}
+  }
   if(ds.themeSet){S.settings.theme=ds.themeSet;save();theme();rerender();return}
   if(b.id==='backup'){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Skopiowano do schowka'),()=>toast('Nie udało się skopiować'));return}
   if(!R)return;
@@ -663,7 +737,7 @@ document.addEventListener('click',ev=>{
   if('plus' in ds){R.left+=15;R.total+=15;return}
   if('go' in ds){if(R.run){clearInterval(R.timer);R.run=false;b.innerHTML=`${I.play} Wznów`}else run();return}
   if(ds.feel){R.feel=+ds.feel;play.querySelectorAll('[data-feel]').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
-  if('save' in ds){S.log.push({date:R.date,w:R.wid,status:'done',min:R.min,feel:R.feel||0,at:new Date().toISOString()});save();toast('Zapisane. Dobra robota!');stop();return}
+  if('save' in ds){S.log.push({date:R.date,w:R.wid,status:'done',min:R.min,feel:R.feel||0,at:new Date().toISOString()});save(1);toast('Zapisane. Dobra robota!');stop();return}
 });
 dlg.addEventListener('close',()=>{dlg.querySelectorAll('video').forEach(v=>v.pause())});
 document.addEventListener('change',ev=>{
@@ -671,12 +745,12 @@ document.addEventListener('change',ev=>{
   if(t.id==='sTrip'&&t.value)st.trip=t.value;
   if(t.id==='sStart'&&t.value)st.start=t.value;
   if(t.id==='sDays')st.tripDays=Math.min(21,Math.max(1,+t.value||7));
-  save();
+  if(['sTrip','sStart','sDays'].includes(t.id)){st.ts=Date.now();save(1)}
   if(['sTrip','sStart','sDays'].includes(t.id))rerender();
 });
 window.addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 
-fetch('exercises.json').then(r=>r.json()).then(d=>{EX=d;BY=Object.fromEntries(d.map(e=>[e.id,e]));route()})
+fetch('exercises.json').then(r=>r.json()).then(d=>{EX=d;BY=Object.fromEntries(d.map(e=>[e.id,e]));route();sync()})
   .catch(()=>{view.innerHTML='<p class="mute" style="padding-top:60px;text-align:center">Nie udało się wczytać ćwiczeń. Sprawdź internet i otwórz apkę jeszcze raz.</p>'});
 
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')&&!location.hostname.endsWith('claudeusercontent.com')){
