@@ -763,7 +763,7 @@ function exDialog(id){
     <div class="dh"><div><h3>${esc(e.name)}</h3><div class="mute" style="font-size:15px;margin-top:4px">${dots(e.level)} ${esc(doseTxt(e.dose))}</div></div><button class="x" data-close aria-label="Zamknij">${I.x}</button></div>
     <div class="sheetmedia">${src(e)?`<video class="media" autoplay muted loop playsinline poster="${esc(poster(e))}" src="${esc(src(e))}"></video>`:phm(e)}</div>
     <p style="margin:0">${esc(e.summary)}</p>
-    ${e.review?`<div class="note">Nowe ćwiczenie do planu narciarskiego. Do sprawdzenia przez trenera.</div>`:''}
+    ${e.review?`<div class="note">Nowe ćwiczenie${e.origin==='trener'?'':' do planu narciarskiego'}. Do sprawdzenia przez trenera.</div>`:''}
     ${e.note?`<div class="note">${esc(e.note)}</div>`:''}
     <div class="grid2">
       <div class="box"><h4>Wskazówki</h4><ul>${e.cues.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>
