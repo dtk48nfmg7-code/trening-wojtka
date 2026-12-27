@@ -7,3 +7,6 @@ ios/App/build/
 ios/DerivedData/
 *.xcuserstate
 xcuserdata/
+
+# Dowiązanie tworzone przez "npm run sync" (cel jest w node_modules; zerwane psuje publikację GitHub Pages)
+ios/App/CapApp-SPM/symlinks/
