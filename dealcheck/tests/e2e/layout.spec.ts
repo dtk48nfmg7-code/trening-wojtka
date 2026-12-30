@@ -54,3 +54,17 @@ test("ograniczony ruch: cała treść prezentacji jest widoczna bez animacji", a
   expect(await noOverflow(page)).toBeLessThanOrEqual(0);
   await ctx.close();
 });
+
+test("prezentacja bez WebGL pokazuje obraz telefonu", async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return /webgl/.test(type) ? null : (get as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof get;
+  });
+  await page.goto("/");
+  await page.evaluate(() => { const el = document.querySelector(".cine") as HTMLElement; scrollTo(0, el.offsetTop + (el.clientHeight - innerHeight) * 0.15); });
+  const still = page.locator("[data-phone-still]");
+  await expect(still).toBeInViewport({ ratio: 0.8 });
+  await expect.poll(() => still.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+});

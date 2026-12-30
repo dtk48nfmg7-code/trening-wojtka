@@ -36,7 +36,7 @@ Opis zmiennych jest w `.env.example`. Aplikacja działa bez nich, a brakujące f
 | Płatności | wybór operatora i implementacja `PaymentProvider` w `src/server/billing.ts` | pakietów nie można kupić |
 | Potwierdzanie adresu i reset hasła | dostawca e-mail podłączony w `src/server/auth.ts` | funkcje niedostępne |
 
-Integracje z eBay, Allegro, NBP i modelem językowym są napisane, ale nie były sprawdzone na żywych usługach.
+Kursy NBP sprawdzono na żywym API. Integracje z eBay, Allegro i modelem językowym są napisane, ale bez kluczy nie były sprawdzone na żywych usługach.
 
 ## Wdrożenie
 

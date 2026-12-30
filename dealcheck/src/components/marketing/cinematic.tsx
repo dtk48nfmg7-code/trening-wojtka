@@ -40,6 +40,7 @@ export function Cinematic({ demo, pricePln }: { demo: Report; pricePln: number }
     ScrollTrigger.config({ ignoreMobileResize: true });
     const $ = <T extends Element = HTMLElement>(s: string) => el.querySelector<T>(s)!;
     const canvas = $<HTMLCanvasElement>("[data-phone]");
+    const still = $("[data-phone-still]");
     const stage = $("[data-stage]");
     const photo = $("[data-photo]");
     const monitor = $("[data-monitor]");
@@ -70,7 +71,16 @@ export function Cinematic({ demo, pricePln }: { demo: Report; pricePln: number }
       photo.style.transform = toMatrix3d(homography(SCREEN, cur));
       monitor.style.transform = toMatrix3d(homography([[0, 0], [ui.w, 0], [ui.w, ui.h], [0, ui.h]], cur));
     };
-    const paintPhone = () => phone?.pose(pose);
+    /** Bez WebGL ten sam ruch wykonuje gotowy obraz: pozycja sceny 3D przeliczona na piksele (kamera w odległości 8,4). */
+    const paintPhone = () => {
+      if (phone) return phone.pose(pose);
+      if (!el.dataset.nogl) return;
+      const near = 8.4 / (8.4 - pose.z);
+      const unit = (size.h / (2 * 8.4 * Math.tan(((size.w / size.h < 0.8 ? 34 : 26) * Math.PI) / 360))) * near;
+      const tall = 3.03 * unit;
+      still.style.height = `${tall}px`;
+      still.style.transform = `translate(-50%, -50%) translate(${pose.x * unit}px, ${-pose.y * unit}px)`;
+    };
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
@@ -90,7 +100,7 @@ export function Cinematic({ demo, pricePln }: { demo: Report; pricePln: number }
       show("[data-s1='1']", 8); hide("[data-s1='1']", 13);
       show("[data-s1='2']", 14.5); hide("[data-s1='2']", 22);
       gsap.utils.toArray<HTMLElement>("[data-callout]").forEach((c, i) => { show(c, 16 + i * 1.4, 1.6, 18); hide(c, 22, 1.2); });
-      tl.to(pose, { x: 0, y: 0, z: mobile ? 2.4 : 3.4, ry: 0, rx: 0, rz: 0, duration: 5, ease: "power2.in" }, 22).to(canvas, { autoAlpha: 0, duration: 2.4 }, 24.6);
+      tl.to(pose, { x: 0, y: 0, z: mobile ? 2.4 : 3.4, ry: 0, rx: 0, rz: 0, duration: 5, ease: "power2.in" }, 22).to("[data-phone-wrap]", { autoAlpha: 0, duration: 2.4 }, 24.6);
 
       // Scena 2: biuro i podjazd kamery do monitora.
       tl.set(cam, { on: 1 }, 23.5)
@@ -148,11 +158,12 @@ export function Cinematic({ demo, pricePln }: { demo: Report; pricePln: number }
       size = { w: stage.clientWidth, h: stage.clientHeight };
       phone?.resize(size.w, size.h);
       paintOffice();
+      paintPhone();
     };
     const ro = new ResizeObserver(resize);
     ro.observe(stage);
 
-    // Three.js wczytujemy dopiero, gdy scena się zbliża. Brak WebGL = historia działa dalej, bez modelu 3D.
+    // Three.js wczytujemy dopiero, gdy scena się zbliża. Brak WebGL = historia działa dalej z gotowym obrazem.
     const io = new IntersectionObserver(async ([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
@@ -164,7 +175,9 @@ export function Cinematic({ demo, pricePln }: { demo: Report; pricePln: number }
         phone.resize(size.w, size.h);
         paintPhone();
       } catch {
+        if (dead) return;
         el.dataset.nogl = "true";
+        paintPhone();
       }
     }, { rootMargin: "60% 0px" });
     io.observe(el);
@@ -196,7 +209,11 @@ export function Cinematic({ demo, pricePln }: { demo: Report; pricePln: number }
             <MonitorUi price={formatPln(pricePln)} mobile={mobile} />
           </div>
         </div>
-        <canvas data-phone className="cine-phone" aria-hidden />
+        <div data-phone-wrap className="cine-phone" aria-hidden>
+          <canvas data-phone className="block size-full" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- obraz zapasowy, pobierany tylko bez WebGL */}
+          <img data-phone-still src="/scene/phone.webp" width={498} height={983} loading="lazy" decoding="async" alt="" />
+        </div>
 
         <div className="cine-scene shell">
           {[
