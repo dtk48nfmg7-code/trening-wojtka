@@ -29,7 +29,7 @@ export default async function Page() {
       <PageHead title="Konto i pakiet" />
       <Glass className="grid gap-6 p-6 sm:p-8 md:grid-cols-[auto_1fr] md:items-center md:gap-12">
         <div><p className="text-soft">Dostępne analizy</p><p className="mt-1 text-[4.6rem] leading-none font-[540] tracking-[-0.05em]">{credits}</p></div>
-        <p className="max-w-[56ch] text-soft">Analizę odejmujemy dopiero po zapisaniu raportu. Nieudana próba i identyczne zapytanie w ciągu doby nic nie kosztują, a tę samą ofertę możesz poprawić bezpłatnie {REVISION_LIMIT} razy w ciągu {REVISION_WINDOW_H} godzin.</p>
+        <p className="max-w-[56ch] text-soft">Analizę odejmujemy dopiero po zapisaniu raportu. Raport bez oceny, nieudana próba i identyczne zapytanie w ciągu doby nic nie kosztują, a tę samą ofertę możesz poprawić bezpłatnie {REVISION_LIMIT} razy w ciągu {REVISION_WINDOW_H} godzin.</p>
       </Glass>
 
       <section aria-labelledby="pakiety" className="mt-14">

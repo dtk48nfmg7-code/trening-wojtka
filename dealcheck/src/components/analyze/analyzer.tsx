@@ -246,7 +246,7 @@ export function Analyzer({ signedIn, balance, aiReady, startUrl, existing }: Pro
           {error && <p role="alert" className="rise mt-3 text-[0.95rem] text-[#e6a79e]">{error.text}</p>}
           {error?.code === "no_credits" && <ButtonLink href="/app/konto" variant="glass" className="mt-3 w-full">Zobacz pakiety</ButtonLink>}
           <p className="mt-3 text-[0.92rem] text-mute">
-            {!member ? "Pierwsza analiza jest darmowa. Wymaga konta, żeby zapisać raport." : existing ? "Poprawki tej samej oferty są bezpłatne przez 72 godziny, najwyżej 5 razy. Później analiza kosztuje jedną z puli." : balance === null ? "Nieudana analiza nie jest naliczana." : balance === 0 ? "Nie masz już dostępnych analiz, a zakup pakietów nie działa jeszcze w wersji beta." : `Dostępne analizy: ${balance}. Nieudana nie jest naliczana.`}
+            {!member ? "Pierwsza analiza jest darmowa. Wymaga konta, żeby zapisać raport." : existing ? "Poprawki tej samej oferty są bezpłatne przez 72 godziny, najwyżej 5 razy. Później analiza kosztuje jedną z puli." : balance === null ? "Raportu bez oceny nie naliczamy." : balance === 0 ? "Nie masz już dostępnych analiz, a zakup pakietów nie działa jeszcze w wersji beta." : `Dostępne analizy: ${balance}. Raportu bez oceny nie naliczamy.`}
           </p>
         </Glass>
         {auth && !member && (

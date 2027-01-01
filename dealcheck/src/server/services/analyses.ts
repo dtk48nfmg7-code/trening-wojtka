@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
-import { fillFromText } from "@/core/parser";
+import { and, count, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { fillFromText, looksLikeAccessory } from "@/core/parser";
 import { REVISION_LIMIT, REVISION_WINDOW_H } from "@/core/plans";
 import { analyze } from "@/core/report";
 import { type Listing, listingSchema, type ListingDraft } from "@/core/types";
@@ -29,6 +29,9 @@ const hashInput = (l: Listing, offerId: string | null) => {
 export function assertAnalyzable(l: Listing) {
   const named = l.modelId !== null || l.modelText !== "" || l.title !== "";
   if (!named) throw new AppError("incomplete", "Podaj model telefonu albo tytuł ogłoszenia.", 422);
+  // Model wskazany ręcznie rozstrzyga: użytkownik wie, że to telefon.
+  if (l.sources.modelId !== "user" && looksLikeAccessory(l.title))
+    throw new AppError("not_phone", "To wygląda na ogłoszenie akcesorium lub części, a DealCheck ocenia na razie tylko telefony. Jeśli to telefon, wybierz model w sekcji „Dane telefonu”.", 422);
   if (l.price === null && l.description.length < 40)
     throw new AppError("incomplete", "Podaj cenę albo wklej treść ogłoszenia (co najmniej 40 znaków).", 422);
 }
@@ -39,13 +42,14 @@ async function isFreeRevision(db: Db, userId: string, offerId: string, listing: 
   const [paid] = await db.select().from(A).where(and(eq(A.userId, userId), eq(A.offerId, offerId), eq(A.charged, true), gte(A.createdAt, since))).orderBy(desc(A.createdAt)).limit(1);
   if (!paid) return false;
   if (paid.listing.modelId && listing.modelId !== paid.listing.modelId) return false;
-  const [{ n }] = await db.select({ n: count() }).from(A).where(and(eq(A.offerId, offerId), eq(A.charged, false), gte(A.createdAt, paid.createdAt)));
+  const [{ n }] = await db.select({ n: count() }).from(A).where(and(eq(A.offerId, offerId), eq(A.charged, false), isNotNull(A.dealScore), gte(A.createdAt, paid.createdAt)));
   return n < REVISION_LIMIT;
 }
 
 /**
  * Pełna analiza. Zapis raportu i pobranie analizy z salda dzieją się w jednej transakcji:
  * błąd na dowolnym etapie wycofuje wszystko, więc nieudana operacja nigdy nie jest naliczana.
+ * Raport bez DealCheck Score też jest darmowy i nie zużywa limitu poprawek.
  */
 export async function runAnalysis(userId: string, input: { listing: ListingDraft; offerId?: string | null; attachments?: AttachmentInput[] }) {
   const db = await getDb();
@@ -78,6 +82,7 @@ export async function runAnalysis(userId: string, input: { listing: ListingDraft
     if (twin) return { id: twin.id, charged: false, reused: true };
     const free = offerId ? await isFreeRevision(tx, userId, offerId, listing) : false;
     if (!free && (await balance(userId, tx)) < 1) throw noCredits();
+    const charged = !free && report.scores.deal.value !== null;
 
     let target = offerId;
     if (target) await tx.update(O).set({ title: report.headline, url: listing.url, updatedAt: new Date() }).where(eq(O.id, target));
@@ -85,10 +90,10 @@ export async function runAnalysis(userId: string, input: { listing: ListingDraft
 
     const [{ id }] = await tx
       .insert(A)
-      .values({ userId, offerId: target, inputHash, listing, report, pricePln, dealScore: report.scores.deal.value, charged: !free })
+      .values({ userId, offerId: target, inputHash, listing, report, pricePln, dealScore: report.scores.deal.value, charged })
       .returning({ id: A.id });
     await tx.insert(S).values({ offerId: target, pricePln, dealScore: report.scores.deal.value, origin: "analysis" });
-    if (!free) await tx.insert(L).values({ userId, delta: -1, kind: "analysis", ref: id, note: report.headline });
+    if (charged) await tx.insert(L).values({ userId, delta: -1, kind: "analysis", ref: id, note: report.headline });
     if (input.attachments?.length)
       await tx.insert(F).values(input.attachments.map((a) => ({ userId, analysisId: id, kind: a.kind, mime: a.mime, data: Buffer.from(a.base64, "base64") })));
 
@@ -104,7 +109,7 @@ export async function runAnalysis(userId: string, input: { listing: ListingDraft
           .values(rows.map((r) => ({ ...r, modelId: listing.modelId!, storageGb: listing.storageGb, contributorId: userId })))
           .onConflictDoUpdate({ target: P.url, set: { pricePln: sql`excluded.price_pln`, observedAt: new Date() }, setWhere: eq(P.contributorId, userId) });
     }
-    return { id, charged: !free, reused: false };
+    return { id, charged, reused: false };
   });
 }
 

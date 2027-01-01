@@ -50,6 +50,8 @@ export const listingSchema = z.object({
   storageGb: z.number().int().positive().max(4096).nullable().default(null),
   color: z.string().trim().max(40).default(""),
   condition: conditionSchema.nullable().default(null),
+  /** Treść mówi „używany”, ale nie określa stanu. Zawęża porównanie cen do używanych. */
+  isUsed: tri,
   batteryHealth: z.number().int().min(1).max(100).nullable().default(null),
   hasBox: tri,
   hasCharger: tri,

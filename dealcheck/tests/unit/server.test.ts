@@ -71,6 +71,27 @@ describe("limity i naliczanie", () => {
     for (let i = 0; i < 5; i++) expect((await runAnalysis(u, { offerId, listing: offer({ price: 1400 - i }) })).charged).toBe(false);
     await expect(runAnalysis(u, { offerId, listing: offer({ price: 1200 }) })).rejects.toMatchObject({ code: "no_credits" });
   });
+  it("raport bez oceny jest darmowy i nie zużywa poprawek", async () => {
+    const u = await newUser();
+    const vague = { title: "Telefon", price: 500 };
+    const first = await runAnalysis(u, { listing: vague });
+    expect(first.charged).toBe(false);
+    expect((await getAnalysis(u, first.id))!.dealScore).toBeNull();
+    expect(await balance(u)).toBe(1);
+    const { offerId } = (await getAnalysis(u, first.id))!;
+    expect((await runAnalysis(u, { offerId, listing: offer() })).charged).toBe(true);
+    expect(await balance(u)).toBe(0);
+    expect((await runAnalysis(u, { offerId, listing: { ...vague, modelId: "iphone-13" } })).charged).toBe(false);
+    for (let i = 0; i < 5; i++) expect((await runAnalysis(u, { offerId, listing: offer({ price: 1400 - i }) })).charged).toBe(false);
+    await expect(runAnalysis(u, { offerId, listing: offer({ price: 1200 }) })).rejects.toMatchObject({ code: "no_credits" });
+  });
+  it("akcesorium jest odrzucane bez naliczenia, chyba że użytkownik wskazał model", async () => {
+    const u = await newUser();
+    const etui = { title: "Etui iPhone 15 Pro", price: 50, description: "Nowe, nieużywane etui w kolorze czarnym, wysyłka." };
+    await expect(runAnalysis(u, { listing: etui })).rejects.toMatchObject({ code: "not_phone" });
+    expect(await balance(u)).toBe(1);
+    await expect(runAnalysis(u, { listing: { ...etui, modelId: "iphone-15-pro", sources: { modelId: "user" } } })).resolves.toMatchObject({ reused: false });
+  });
   it("usunięcie analizy nie zwraca limitu, a powtórzona płatność nie dodaje analiz", async () => {
     const u = await newUser();
     const { id } = await runAnalysis(u, { listing: offer() });

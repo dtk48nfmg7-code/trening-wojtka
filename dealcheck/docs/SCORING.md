@@ -1,4 +1,4 @@
-# Punktacja, wersja silnika 1.0
+# Punktacja, wersja silnika 1.1
 
 Źródłem prawdy jest `src/core/scoring.ts`. Zmieniając reguły, podnieś `ENGINE_VERSION`: zapisane raporty pamiętają wersję, która je policzyła. Skróconą wersję dla użytkowników pokazuje `/metodologia`.
 
@@ -7,6 +7,12 @@ Trzy zasady:
 1. Brak informacji to nie dowód problemu. `null` znaczy „nie wiadomo” i nigdy nie jest liczony jak „nie”.
 2. Bez danych nie ma oceny. Wynik `null` ma szary kolor.
 3. Każda ocena niesie listę powodów z punktami.
+
+## Przeczenia w treści
+
+Przeczenie działa w obrębie jednego członu zdania (`findHits` w `src/core/text.ts`). Przez przecinek lub „i” przechodzi tylko w wyliczeniu, które poznajemy po dopełniaczu: „bez pudełka, ładowarki” znaczy brak obu, a „bez pudełka, ładowarka w zestawie” znaczy, że ładowarka jest. „Nie wiem, czy…” daje brak danych. Prawdziwe przypadki dopisuj do `tests/unit/listings.test.ts`.
+
+„Używany” bez opisu stanu nie daje oceny stanu, tylko wyłącza z porównania oferty nowe i uszkodzone.
 
 ## DealCheck Score
 

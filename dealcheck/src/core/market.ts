@@ -17,7 +17,7 @@ export const median = (xs: number[]) => {
  * Potem odrzuca wartości skrajne (ponad 45% od mediany).
  */
 export function computeStats(
-  listing: Pick<Listing, "storageGb" | "condition" | "url">,
+  listing: Pick<Listing, "storageGb" | "condition" | "url"> & { isUsed?: boolean | null },
   pricePln: number | null,
   observations: MarketObservation[],
   now = new Date(),
@@ -30,6 +30,7 @@ export function computeStats(
     seen.add(key);
     if (listing.storageGb && o.storageGb && o.storageGb !== listing.storageGb) return false;
     if (listing.condition && o.condition && group(o.condition) !== group(listing.condition)) return false;
+    if (!listing.condition && listing.isUsed && o.condition && group(o.condition) !== "used") return false;
     return now.getTime() - Date.parse(o.observedAt) <= MAX_AGE_DAYS * 86_400_000;
   });
   if (comparable.length < MIN_SAMPLE) return null;

@@ -20,7 +20,7 @@ import {
  * Zasady: brak informacji daje null (szary), a nie karę; każdy wynik niesie uzasadnienie;
  * Confidence nigdy nie podnosi DealCheck Score, może go tylko wstrzymać.
  */
-export const ENGINE_VERSION = "1.0";
+export const ENGINE_VERSION = "1.1";
 export const DEAL_WEIGHTS = { price: 0.4, risk: 0.25, condition: 0.2, completeness: 0.15 } as const;
 export const THRESHOLDS = { green: 70, yellow: 45, riskGreen: 30, riskYellow: 60, minConfidence: 35 } as const;
 export const CAPS = { critical: 35, high: 64, partial: 69 } as const;

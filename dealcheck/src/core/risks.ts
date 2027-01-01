@@ -2,6 +2,10 @@ import { findDevice, formatStorage } from "./catalog";
 import { findHits, formatPct, normalize } from "./text";
 import type { Listing, MarketStats, RiskSignal, Severity } from "./types";
 
+/** Sprzedawca wprost pisze o blokadzie konta albo o tym, że nie umie jej zdjąć. Wspólne dla ryzyka i odczytu danych. */
+export const ACCOUNT_LOCK =
+  /(zablokowan\w+ (?:na |przez )?(?:icloud\w*|konto|kontem|apple)|blokad\w+ (?:na )?(?:icloud\w*|aktywacji|kont\w+|google|frp|apple)|icloud (?:lock|zablokowan\w+)|(?:brak|nie ma) mozliwosci (?:wylogowani\w+|odblokowani\w+|zdjeci\w+ blokad\w+)|zapomni\w+ (?:hasl\w+|kod\w*)|nie (?:jest |zostal )?wylogowan\w+|nie (?:moge|potrafie|umiem|da|mozna) (?:sie |go )?(?:wylogowac|odblokowac)|nie (?:pamieta\w*|znam) (?:\w+ )?(?:hasl\w+|kod\w*))/;
+
 interface Rule {
   id: string;
   severity: Severity;
@@ -19,7 +23,7 @@ const RULES: Rule[] = [
     severity: "critical",
     title: "Możliwa blokada konta",
     detail: "Telefonu przypisanego do cudzego konta Apple lub Google nie da się normalnie używać, a producent nie zdejmie blokady bez dowodu zakupu.",
-    re: /(zablokowan\w+ (?:na )?(?:icloud|konto|apple id)|blokad\w+ (?:icloud|aktywacji|konta|google|frp)|icloud lock|zapomni\w+ (?:hasl\w+|kod\w*))/,
+    re: ACCOUNT_LOCK,
   },
   {
     id: "blacklist",
@@ -84,8 +88,7 @@ const RULES: Rule[] = [
     severity: "medium",
     title: "Zgłoszona usterka",
     detail: "Sprzedawca wprost opisuje element, który nie działa prawidłowo. Ustal koszt naprawy przed zakupem.",
-    re: /(nie ?dziala\w*|usterk\w+|wypalon\w+|martw\w+ piksel\w*|plam\w+ na (?:ekranie|wyswietlaczu)|peknie\w+)/,
-    ignoreNegation: true,
+    re: /(nie ?dziala\w*|uster\w+|wypalon\w+|martw\w+ piksel\w*|plam\w+ na (?:ekranie|wyswietlaczu)|peknie\w+)/,
   },
   {
     id: "pressure",
@@ -115,9 +118,8 @@ export function detectRisks(listing: Listing, stats: MarketStats | null): RiskSi
   const out: RiskSignal[] = [];
 
   for (const r of RULES) {
-    const hits = findHits(text, n, r.re).filter((h) => r.ignoreNegation || !h.negated);
-    // „Bez usterek / nie ma pęknięć” to nie jest zgłoszona usterka.
-    const real = r.id === "defect" ? hits.filter((h) => !/(bez|brak|nie ma|zadn\w+)\s\S*\s?(usterk|pekni|martw|wypal|plam)/.test(normalize(h.quote))) : hits;
+    // „Nie działa” samo jest przeczeniem, więc wcześniejsze „bez” go nie odwraca. „Bez usterek” to nie usterka.
+    const real = findHits(text, n, r.re).filter((h) => r.ignoreNegation || !h.negated || h.match.startsWith("nie"));
     if (real.length === 0) continue;
     out.push({ id: r.id, severity: r.severity, title: r.title, detail: r.detail, quote: real[0].quote });
   }
